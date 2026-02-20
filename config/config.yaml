@@ -1,0 +1,16 @@
+app:
+  name: go-hiring-challenge
+  version: 0.1.0
+  env: development
+
+http:
+  host: localhost
+  port: 8484
+
+database:
+  host: localhost
+  port: 5432
+  user: postgres
+  password: password
+  name: challenge
+  migrations_dir: ./migrations/postgresql

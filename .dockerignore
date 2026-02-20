@@ -1,0 +1,7 @@
+.git
+.github
+.claude
+vendor
+coverage.out
+tmp
+bin

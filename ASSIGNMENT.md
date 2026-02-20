@@ -58,6 +58,6 @@ Writing Idiomatic Go code is crucial, so we will focus on clarity and simplicity
 
 ### Testing
 
-1. Provide unit tests for `app/catalog/handler.go`. Make sure to cover the new features implemented in the catalog endpoint.
+1. Provide unit tests for `internal/api/http/handlers/catalog_handler.go`. Make sure to cover the new features implemented in the catalog endpoint.
 
-2. Implement the functions in `app/api/response.go` to satisfy the provided unit tests and refactor all handlers to use these functions where appropriate.
+2. Implement the functions in `pkg/response/response.go` to satisfy the provided unit tests and refactor all handlers to use these functions where appropriate.
