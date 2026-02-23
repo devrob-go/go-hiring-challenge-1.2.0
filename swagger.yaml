@@ -1,0 +1,336 @@
+openapi: 3.0.3
+info:
+  title: Go Hiring Challenge API
+  version: 0.1.0
+  description: |
+    HTTP API for catalog and category management.
+    Responses are JSON objects. Errors use `{ "error": "<message>" }`.
+servers:
+  - url: http://localhost:8484
+    description: Local development server
+tags:
+  - name: Health
+    description: Service status endpoint
+  - name: Catalog
+    description: Catalog listing and product detail endpoints
+  - name: Categories
+    description: Category listing and creation endpoints
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Returns service status metadata.
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                service: go-hiring-challenge
+                version: 0.1.0
+  /catalog:
+    get:
+      tags:
+        - Catalog
+      summary: List catalog products
+      description: |
+        Returns paginated catalog products with optional filters:
+        - `category`: case-insensitive category code
+        - `price_lt`: non-negative decimal, filters products with `price < price_lt`
+      operationId: listCatalogProducts
+      parameters:
+        - name: offset
+          in: query
+          description: Zero-based row offset.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          description: Page size.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: category
+          in: query
+          description: Category code filter (case-insensitive).
+          schema:
+            type: string
+        - name: price_lt
+          in: query
+          description: Non-negative decimal string. Returns products with price lower than this value.
+          schema:
+            type: string
+            example: "12.00"
+      responses:
+        "200":
+          description: Catalog page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogList"
+        "400":
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidOffset:
+                  value:
+                    error: offset must be a non-negative integer
+                invalidLimit:
+                  value:
+                    error: limit must be between 1 and 100
+                invalidPrice:
+                  value:
+                    error: price_lt must be a non-negative decimal
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: internal server error
+  /catalog/{code}:
+    get:
+      tags:
+        - Catalog
+      summary: Get product by code
+      description: Returns a single product with category and variants.
+      operationId: getCatalogProductByCode
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: Product code.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetail"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: product not found
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: internal server error
+  /categories:
+    get:
+      tags:
+        - Categories
+      summary: List categories
+      description: Returns categories ordered by category code.
+      operationId: listCategories
+      responses:
+        "200":
+          description: Categories list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoriesList"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: internal server error
+    post:
+      tags:
+        - Categories
+      summary: Create category
+      description: Creates a category with unique `code`.
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+            example:
+              code: SHOES
+              name: Shoes
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          description: Invalid request body or validation failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidJson:
+                  value:
+                    error: invalid character '}' looking for beginning of object key string
+                missingCode:
+                  value:
+                    error: "validation error: code is required"
+                duplicateCode:
+                  value:
+                    error: "validation error: category code already exists"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: internal server error
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - service
+        - version
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: go-hiring-challenge
+        version:
+          type: string
+          example: 0.1.0
+    Category:
+      type: object
+      required:
+        - code
+        - name
+      properties:
+        code:
+          type: string
+          example: CLOTHING
+        name:
+          type: string
+          example: Clothing
+    CatalogProduct:
+      type: object
+      required:
+        - code
+        - price
+        - category
+      properties:
+        code:
+          type: string
+          example: PROD001
+        price:
+          type: string
+          description: Decimal value rendered with 2 fractional digits.
+          example: "10.99"
+        category:
+          $ref: "#/components/schemas/Category"
+    CatalogList:
+      type: object
+      required:
+        - products
+        - total
+      properties:
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogProduct"
+        total:
+          type: integer
+          format: int64
+          example: 42
+    Variant:
+      type: object
+      required:
+        - name
+        - sku
+        - price
+      properties:
+        name:
+          type: string
+          example: Small
+        sku:
+          type: string
+          example: SKU001-S
+        price:
+          type: string
+          description: Decimal value rendered with 2 fractional digits.
+          example: "10.99"
+    ProductDetail:
+      type: object
+      required:
+        - code
+        - price
+        - category
+        - variants
+      properties:
+        code:
+          type: string
+          example: PROD001
+        price:
+          type: string
+          description: Decimal value rendered with 2 fractional digits.
+          example: "10.99"
+        category:
+          $ref: "#/components/schemas/Category"
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/Variant"
+    CategoriesList:
+      type: object
+      required:
+        - categories
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+    CreateCategoryRequest:
+      type: object
+      required:
+        - code
+        - name
+      properties:
+        code:
+          type: string
+          example: SHOES
+        name:
+          type: string
+          example: Shoes
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: internal server error

@@ -1,34 +1,141 @@
 # Go Hiring Challenge
 
-This repository contains a Go application for managing products and their prices, including functionalities for CRUD operations and seeding the database with initial data.
+Go API for catalog and category management, with PostgreSQL persistence, migrations, seeding, and layered architecture (handlers, services, repositories).
 
 ## Project Structure
 
-1. **cmd/**: Contains the main application and seed command entry points.
+- `cmd/`: CLI entrypoint and commands (`server`, `seed`, `migrate`, `version`)
+- `config/`: YAML config loading, env overrides, validation
+- `internal/`: API, middleware, bootstrap, routes, services, repositories, models
+- `pkg/`: shared packages (`logger`, `response`)
+- `migrations/postgresql/`: Goose SQL migrations
 
-   - `server/main.go`: The main application entry point, serves the REST API.
-   - `seed/main.go`: Command to seed the database with initial product data.
+## Quick Start
 
-2. **app/**: Contains the application logic.
-3. **sql/**: Contains a very simple database migration scripts setup.
-4. **models/**: Contains the data models and repositories used in the application.
-5. `.env`: Environment variables file for configuration.
+### Run with Docker
 
-## Setup Code Repository
+```bash
+make docker-up
+```
 
-1. Create a github/bitbucket/gitlab repository and push all this code as-is.
-2. Create a new branch, and provide a pull-request against the main branch with your changes. Instructions to follow.
+Starts:
 
-## Application Setup
+- PostgreSQL on `localhost:5432`
+- API on `localhost:8484`
 
-- Ensure you have Go installed on your machine.
-- Ensure you have Docker installed on your machine.
-- Important makefile targets:
-  - `make tidy`: will install all dependencies.
-  - `make docker-up`: will start the required infrastructure services via docker containers.
-  - `make seed`: ⚠️ Will destroy and re-create the database tables.
-  - `make test`: Will run the tests.
-  - `make run`: Will start the application.
-  - `make docker-down`: Will stop the docker containers.
+Stop services:
 
-Follow up for the assignemnt here: [ASSIGNMENT.md](ASSIGNMENT.md)
+```bash
+make docker-down
+```
+
+### Run Locally
+
+1. Start PostgreSQL (for example with Docker):
+```bash
+docker compose up -d postgres
+```
+
+2. Run migrations:
+```bash
+make migrate-up
+```
+
+3. Seed data:
+```bash
+make seed
+```
+
+4. Start API:
+```bash
+make run
+```
+
+Useful commands:
+
+- `make tidy`
+- `make fmt`
+- `make test`
+- `make migrate-down`
+- `make migrate-fresh`
+
+## CLI Commands
+
+```bash
+go run cmd/main.go server
+go run cmd/main.go seed
+go run cmd/main.go migrate up
+go run cmd/main.go migrate down
+go run cmd/main.go migrate clean
+go run cmd/main.go version
+```
+
+## Configuration
+
+Default config file path is `config/config.yaml`.
+
+You can override it with:
+
+```bash
+CONFIG_FILE=/path/to/config.yaml go run cmd/main.go server
+```
+
+Supported env overrides:
+
+- `APP_NAME`, `APP_VERSION`, `APP_ENV`
+- `HTTP_HOST`, `HTTP_PORT`
+- `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_MIGRATIONS_DIR`
+
+Example config template: `config/config.example.yaml`.
+
+## API Endpoints (Current Runtime)
+
+Routes currently registered without version prefix:
+
+- `GET /health`
+- `GET /catalog`
+- `GET /catalog/:code`
+- `GET /categories`
+- `POST /categories`
+
+Catalog query parameters:
+
+- `offset`: default `0`
+- `limit`: default `10`, min `1`, max `100`
+- `category`: case-insensitive category code filter
+- `price_lt`: non-negative decimal filter (`price < value`)
+
+Example:
+
+```bash
+curl "http://localhost:8484/catalog?category=CLOTHING&price_lt=12.00&offset=0&limit=10"
+```
+
+## Seed Behavior
+
+`seed` is idempotent in result set:
+
+- Runs pending migrations (`goose up`)
+- Truncates `product_variants`, `products`, `categories`
+- Resets identities
+- Re-inserts the same deterministic seed data
+
+Running `seed` multiple times does not duplicate rows.
+
+## Testing
+
+Run all tests:
+
+```bash
+make test
+```
+
+Repository integration tests can also be run directly with:
+
+```bash
+INTEGRATION_TEST_DSN="postgres://postgres:password@localhost:5432/challenge?sslmode=disable" go test ./internal/repository -run Integration -v
+```
+
+## Notes
+
+- Assignment details: [ASSIGNMENT.md](ASSIGNMENT.md)

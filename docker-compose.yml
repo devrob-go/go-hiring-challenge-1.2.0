@@ -8,7 +8,29 @@ services:
     ports:
       - "5432:5432"
     healthcheck:
-      test: pg_isready
+      test: ["CMD-SHELL", "pg_isready -U postgres -d challenge"]
       interval: 5s
       timeout: 5s
       retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["/app/challenge migrate up && exec /app/challenge server"]
+    environment:
+      APP_ENV: docker
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 8484
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: challenge
+      POSTGRES_MIGRATIONS_DIR: /app/migrations/postgresql
+    ports:
+      - "8484:8484"
